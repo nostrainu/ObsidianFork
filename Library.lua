@@ -63,6 +63,13 @@ local CustomImageManagerAssets = {
         Id = nil,
     },
 
+    BobCatLogo = {
+        RobloxId = 104430511950805,
+        Path = "BobCat/Assets/bobcatdc.png",
+        URL = "https://raw.githubusercontent.com/nostrainu/Dump/main/Assets/bobcatdc.png",
+
+        Id = nil,
+    },
 }
 do
     local function RecursiveCreatePath(Path: string, IsFile: boolean?)
@@ -4096,42 +4103,51 @@ do
         local Groupbox = self
         local Container = Groupbox.Container
 
-        local TitleText = Config.Title or Config.Text or "Notice"
+        local TitleText = tostring(Config.Title or Config.Text or "Notice")
+        local ExplicitBadge = Config.Badge
         local BannerColor = Config.Color or Config.StatusColor or Library.Scheme.AccentColor
         local Items = Config.Items or Config.Lines or Config.Options or {}
 
+        local function softenAccent(col)
+            local h, s, v = col:ToHSV()
+            if s < 0.16 then
+                return Color3.fromRGB(168, 174, 190)
+            end
+            return Color3.fromHSV(h, math.min(s, 0.52), math.max(v, 0.88))
+        end
+
+        local function splitTitleBadge(rawTitle)
+            if ExplicitBadge ~= nil and tostring(ExplicitBadge) ~= "" then
+                return tostring(rawTitle), tostring(ExplicitBadge)
+            end
+            local prefix, suffix = tostring(rawTitle):match("^(.-):%s*(.+)$")
+            if prefix and suffix and #prefix > 0 and #suffix > 0 then
+                return prefix, suffix
+            end
+            return tostring(rawTitle), nil
+        end
+
+        local softAccent = softenAccent(BannerColor)
+        local displayTitle, displayBadge = splitTitleBadge(TitleText)
+
         local CardFrame = New("Frame", {
-            BackgroundColor3 = Config.BackgroundColor or Color3.fromRGB(16, 16, 22),
-            BackgroundTransparency = Config.BackgroundTransparency or 0.08,
-            ClipsDescendants = true,
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            ClipsDescendants = false,
             Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
             Parent = Container,
         })
+        Library:ApplyCardSheen(CardFrame, Color3.fromRGB(28, 28, 35), Color3.fromRGB(19, 19, 24))
         New("UICorner", {
             CornerRadius = UDim.new(0, Config.CornerRadius or 7),
             Parent = CardFrame,
         })
-        local CardStroke = New("UIStroke", {
-            Color = Color3.new(1, 1, 1),
-            Thickness = 1,
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-            Parent = CardFrame,
-        })
-        local StrokeGradient = New("UIGradient", {
-            Rotation = 90,
-            Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, BannerColor),
-                ColorSequenceKeypoint.new(0.48, Library:GetDarkerColor(BannerColor)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(32, 32, 42)),
-            }),
-            Parent = CardStroke,
-        })
+        Library:ApplyRimStroke(CardFrame, Color3.fromRGB(68, 68, 82), Color3.fromRGB(30, 30, 38), 1, 0)
         New("UIPadding", {
-            PaddingLeft = UDim.new(0, 10),
-            PaddingRight = UDim.new(0, 10),
-            PaddingTop = UDim.new(0, 9),
-            PaddingBottom = UDim.new(0, 9),
+            PaddingLeft = UDim.new(0, 11),
+            PaddingRight = UDim.new(0, 11),
+            PaddingTop = UDim.new(0, 10),
+            PaddingBottom = UDim.new(0, 10),
             Parent = CardFrame,
         })
 
@@ -4151,21 +4167,17 @@ do
         local HeaderFrame = New("Frame", {
             Name = "HeaderFrame",
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, 17),
+            Size = UDim2.new(1, 0, 0, 20),
             LayoutOrder = 1,
             Parent = CardContent,
-        })
-        New("UIListLayout", {
-            FillDirection = Enum.FillDirection.Horizontal,
-            VerticalAlignment = Enum.VerticalAlignment.Center,
-            Padding = UDim.new(0, 7),
-            Parent = HeaderFrame,
         })
 
         local StatusDot = New("Frame", {
             Name = "StatusDot",
-            Size = UDim2.fromOffset(7, 7),
-            BackgroundColor3 = BannerColor,
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 0, 0.5, 0),
+            Size = UDim2.fromOffset(6, 6),
+            BackgroundColor3 = softAccent,
             BorderSizePixel = 0,
             Parent = HeaderFrame,
         })
@@ -4174,35 +4186,44 @@ do
             Parent = StatusDot,
         })
 
-        local TitleLabel = New("TextLabel", {
-            AutomaticSize = Enum.AutomaticSize.XY,
-            BackgroundTransparency = 1,
-            RichText = true,
-            Text = "<b>" .. tostring(TitleText) .. "</b>",
-            TextColor3 = Library.Scheme.FontColor,
-            TextSize = 13,
-            TextXAlignment = Enum.TextXAlignment.Left,
-            TextYAlignment = Enum.TextYAlignment.Center,
+        local BadgeFrame = New("Frame", {
+            Name = "BadgeFrame",
+            AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.fromScale(1, 0.5),
+            AutomaticSize = Enum.AutomaticSize.X,
+            Size = UDim2.fromOffset(0, 18),
+            BackgroundColor3 = softAccent,
+            BackgroundTransparency = 0.88,
+            Visible = displayBadge ~= nil,
             Parent = HeaderFrame,
         })
-
-        local TitleDivider = New("Frame", {
-            Name = "TitleDivider",
-            Size = UDim2.new(1, 0, 0, 1),
-            BackgroundColor3 = BannerColor,
-            BorderSizePixel = 0,
-            LayoutOrder = 2,
-            Parent = CardContent,
+        New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = BadgeFrame })
+        local BadgeStroke = New("UIStroke", { Color = softAccent, Thickness = 1, Transparency = 0.48, Parent = BadgeFrame })
+        New("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7), Parent = BadgeFrame })
+        local BadgeLabel = New("TextLabel", {
+            AutomaticSize = Enum.AutomaticSize.X,
+            Size = UDim2.fromScale(0, 1),
+            BackgroundTransparency = 1,
+            Text = tostring(displayBadge or ""),
+            TextColor3 = softAccent,
+            TextSize = 10,
+            FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
+            Parent = BadgeFrame,
         })
-        New("UIGradient", {
-            Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 1),
-                NumberSequenceKeypoint.new(0.12, 0.35),
-                NumberSequenceKeypoint.new(0.5, 0.15),
-                NumberSequenceKeypoint.new(0.88, 0.35),
-                NumberSequenceKeypoint.new(1, 1),
-            }),
-            Parent = TitleDivider,
+
+        local TitleLabel = New("TextLabel", {
+            BackgroundTransparency = 1,
+            Position = UDim2.fromOffset(13, 0),
+            Size = displayBadge and UDim2.new(1, -104, 1, 0) or UDim2.new(1, -16, 1, 0),
+            RichText = true,
+            Text = displayTitle,
+            TextColor3 = Color3.fromRGB(242, 242, 248),
+            TextSize = 12,
+            FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
+            TextXAlignment = Enum.TextXAlignment.Left,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Parent = HeaderFrame,
         })
 
         local ItemsContainer = New("Frame", {
@@ -4210,12 +4231,12 @@ do
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, 0),
             AutomaticSize = Enum.AutomaticSize.Y,
-            LayoutOrder = 3,
+            LayoutOrder = 2,
             Parent = CardContent,
         })
         New("UIListLayout", {
             SortOrder = Enum.SortOrder.LayoutOrder,
-            Padding = UDim.new(0, 3),
+            Padding = UDim.new(0, 4),
             Parent = ItemsContainer,
         })
 
@@ -4226,27 +4247,42 @@ do
                 end
             end
             for idx, itemText in ipairs(itemsList) do
-                local cleanText = tostring(itemText)
-                if not cleanText:match("^%s*•") then
-                    cleanText = "• " .. cleanText
+                local cleaned = tostring(itemText):gsub("^%s*•%s*", ""):match("^%s*(.-)%s*$") or ""
+                if cleaned ~= "" then
+                    local RowFrame = New("Frame", {
+                        Name = "RowFrame",
+                        BackgroundTransparency = 1,
+                        AutomaticSize = Enum.AutomaticSize.Y,
+                        Size = UDim2.new(1, 0, 0, 15),
+                        LayoutOrder = idx,
+                        Parent = ItemsContainer,
+                    })
+                    local subDot = New("Frame", {
+                        AnchorPoint = Vector2.new(0, 0),
+                        Position = UDim2.fromOffset(2, 6),
+                        Size = UDim2.fromOffset(3, 3),
+                        BackgroundColor3 = Color3.fromRGB(115, 115, 128),
+                        BorderSizePixel = 0,
+                        Parent = RowFrame,
+                    })
+                    New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = subDot })
+                    New("TextLabel", {
+                        AutomaticSize = Enum.AutomaticSize.Y,
+                        BackgroundTransparency = 1,
+                        Position = UDim2.fromOffset(12, 0),
+                        Size = UDim2.new(1, -12, 0, 15),
+                        RichText = true,
+                        Text = cleaned,
+                        TextColor3 = Color3.fromRGB(168, 168, 182),
+                        TextSize = 11,
+                        TextWrapped = true,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        TextYAlignment = Enum.TextYAlignment.Center,
+                        Parent = RowFrame,
+                    })
                 end
-                New("TextLabel", {
-                    AutomaticSize = Enum.AutomaticSize.Y,
-                    BackgroundTransparency = 1,
-                    LayoutOrder = idx,
-                    RichText = true,
-                    Size = UDim2.new(1, 0, 0, 0),
-                    Text = cleanText,
-                    TextColor3 = Color3.fromRGB(204, 204, 218),
-                    TextSize = 12,
-                    TextWrapped = true,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    TextYAlignment = Enum.TextYAlignment.Top,
-                    Parent = ItemsContainer,
-                })
             end
             ItemsContainer.Visible = #itemsList > 0
-            TitleDivider.Visible = #itemsList > 0
             Groupbox:Resize()
         end
 
@@ -4256,27 +4292,34 @@ do
             Holder = CardFrame,
             Frame = CardFrame,
             TitleLabel = TitleLabel,
+            BadgeLabel = BadgeLabel,
             StatusDot = StatusDot,
-            Divider = TitleDivider,
             ItemsContainer = ItemsContainer,
             Visible = true,
             Type = "Banner",
         }
 
         function Banner:SetTitle(newTitle)
-            TitleLabel.Text = "<b>" .. tostring(newTitle) .. "</b>"
+            local t, b = splitTitleBadge(newTitle)
+            TitleLabel.Text = t
+            if b then
+                BadgeLabel.Text = b
+                BadgeFrame.Visible = true
+                TitleLabel.Size = UDim2.new(1, -104, 1, 0)
+            else
+                BadgeFrame.Visible = false
+                TitleLabel.Size = UDim2.new(1, -16, 1, 0)
+            end
             Groupbox:Resize()
         end
 
         function Banner:SetColor(newColor)
             BannerColor = newColor
-            StatusDot.BackgroundColor3 = newColor
-            TitleDivider.BackgroundColor3 = newColor
-            StrokeGradient.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, newColor),
-                ColorSequenceKeypoint.new(0.48, Library:GetDarkerColor(newColor)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(32, 32, 42)),
-            })
+            local sa = softenAccent(newColor)
+            StatusDot.BackgroundColor3 = sa
+            BadgeFrame.BackgroundColor3 = sa
+            BadgeStroke.Color = sa
+            BadgeLabel.TextColor3 = sa
         end
 
         function Banner:SetItems(newItems)
@@ -4305,7 +4348,6 @@ do
         table.insert(Groupbox.Elements, Banner)
         return Banner
     end
-
     function Funcs:AddLabel(...)
         local Data = {}
         local Addons = {}
@@ -5750,7 +5792,7 @@ do
         local AvatarImg = New("ImageLabel", {
             BackgroundTransparency = 1,
             Size = UDim2.fromScale(1, 1),
-            Image = (Info.Avatar and Info.Avatar ~= "") and Info.Avatar or "rbxassetid://104430511950805",
+            Image = (Info.Avatar and Info.Avatar ~= "") and Info.Avatar or CustomImageManager.GetAsset("BobCatLogo"),
             ScaleType = Enum.ScaleType.Fit,
             ZIndex = 2,
             Parent = AvatarContainer,
@@ -6481,7 +6523,7 @@ do
             Position = UDim2.fromScale(0.5, 0.5),
             Size = UDim2.fromOffset(60, 60),
             BackgroundTransparency = 1,
-            Image = (Info.Avatar and Info.Avatar ~= "") and Info.Avatar or "rbxassetid://104430511950805",
+            Image = (Info.Avatar and Info.Avatar ~= "") and Info.Avatar or CustomImageManager.GetAsset("BobCatLogo"),
             ZIndex = 3,
             Parent = AvatarRing,
         })
@@ -6863,6 +6905,24 @@ do
                 t.TargetTab = TargetOrCallback
                 t.OnClick = nil
             end
+        end
+
+        function Bento:SetTile(TileKey, titleText, badgeText, valueText, badgeColor)
+            local t = Bento.Tiles[TileKey]
+            if not t then return end
+            if titleText ~= nil then t.Title.Text = tostring(titleText) end
+            if badgeText ~= nil then t.Badge.Text = tostring(badgeText) end
+            if valueText ~= nil then t.Value.Text = tostring(valueText) end
+            if badgeColor ~= nil then t.Badge.TextColor3 = badgeColor end
+        end
+
+        function Bento:SetStatusBadge(text, active)
+            local col = active and Color3.fromRGB(110, 215, 160) or Color3.fromRGB(150, 150, 164)
+            StatusDot.BackgroundColor3 = col
+            StatePill.BackgroundColor3 = col
+            StatePillStroke.Color = col
+            StatePillText.TextColor3 = col
+            StatePillText.Text = string.upper(tostring(text or (active and "ACTIVE" or "IDLE")))
         end
 
         local PerfCard = New("Frame", {
@@ -7873,7 +7933,7 @@ do
             })
             
             if AltList.HideIdentity then
-                avatarImage.Image = "rbxassetid://104430511950805"
+                avatarImage.Image = CustomImageManager.GetAsset("BobCatLogo")
             elseif alt.Id and tonumber(alt.Id) and tonumber(alt.Id) > 0 then
                 avatarImage.Image = "rbxthumb://type=AvatarHeadShot&id=" .. tostring(alt.Id) .. "&w=48&h=48"
             else
@@ -8244,7 +8304,7 @@ do
             for altName, card in pairs(AltList.Cards) do
                 if card.AvatarImage then
                     if state then
-                        card.AvatarImage.Image = "rbxassetid://104430511950805"
+                        card.AvatarImage.Image = CustomImageManager.GetAsset("BobCatLogo")
                         card.AvatarImage.ImageRectOffset = Vector2.zero
                         card.AvatarImage.ImageRectSize = Vector2.zero
                     else
@@ -11598,7 +11658,7 @@ function Library:CreateWindow(WindowInfo)
             Parent = TitleHolder,
         })
 
-        local BrandIconId = (typeof(WindowInfo.Icon) == "string" and WindowInfo.Icon ~= "") and WindowInfo.Icon or "rbxassetid://104430511950805"
+        local BrandIconId = (typeof(WindowInfo.Icon) == "string" and WindowInfo.Icon ~= "") and WindowInfo.Icon or CustomImageManager.GetAsset("BobCatLogo")
         WindowIcon = New("ImageLabel", {
             Name = "LogoIcon",
             BackgroundTransparency = 1,
@@ -14748,7 +14808,7 @@ function Library:CreateWindow(WindowInfo)
         strokeGrad.Parent = fabStroke
 
         local fabBrandId = (typeof(WindowInfo.FloatingIcon) == "string" and WindowInfo.FloatingIcon ~= "") and WindowInfo.FloatingIcon
-            or ((typeof(WindowInfo.Icon) == "string" and WindowInfo.Icon ~= "") and WindowInfo.Icon or "rbxassetid://104430511950805")
+            or ((typeof(WindowInfo.Icon) == "string" and WindowInfo.Icon ~= "") and WindowInfo.Icon or CustomImageManager.GetAsset("BobCatLogo"))
         local fabIcon = Instance.new("ImageLabel")
         fabIcon.Name = "Icon"
         fabIcon.AnchorPoint = Vector2.new(0, 0.5)
@@ -15196,7 +15256,7 @@ function Library:CreateWindow(WindowInfo)
             Window.AfkHud:Destroy()
         end
 
-        local brandIconId = (typeof(WindowInfo.Icon) == "string" and WindowInfo.Icon ~= "") and WindowInfo.Icon or "rbxassetid://104430511950805"
+        local brandIconId = (typeof(WindowInfo.Icon) == "string" and WindowInfo.Icon ~= "") and WindowInfo.Icon or CustomImageManager.GetAsset("BobCatLogo")
         local brandTitle = tostring(Info.Title or WindowInfo.Title or "Pop-cat")
         local brandVersion = tostring(Info.Version or WindowInfo.Version or "")
         local brandInvite = tostring(Info.Invite or WindowInfo.FooterLink or "discord.gg/bobcat")
@@ -16093,7 +16153,7 @@ function Library:CreateLoading(LoadingInfo)
         BackgroundTransparency = 1,
         Position = UDim2.fromScale(0.5, 0.5),
         Size = UDim2.fromOffset(34, 34),
-        Image = "rbxassetid://104430511950805",
+        Image = CustomImageManager.GetAsset("BobCatLogo"),
         ScaleType = Enum.ScaleType.Fit,
         ZIndex = 3,
         Parent = MainFrame,

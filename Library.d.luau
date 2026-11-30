@@ -643,6 +643,8 @@ export type HomeBento = {
     HideAvatar: boolean,
 
     SetTileAction: (self: HomeBento, TileKey: string, TargetOrCallback: (string | () -> ())?) -> (),
+    SetTile: (self: HomeBento, TileKey: string, TitleText: string?, BadgeText: string?, ValueText: string?, BadgeColor: Color3?) -> (),
+    SetStatusBadge: (self: HomeBento, Text: string?, Active: boolean?) -> (),
     SetAutoJoin: (self: HomeBento, Enabled: boolean, DetailText: string?) -> (),
     SetPriorityTop: (self: HomeBento, ItemName: string?) -> (),
     SetMacroState: (self: HomeBento, StateText: string, DetailText: string?) -> (),
