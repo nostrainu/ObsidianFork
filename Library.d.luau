@@ -553,6 +553,39 @@ export type Divider = {
     Holder: Frame,
 }
 
+export type BannerInfo = {
+    Title: string?,
+    Text: string?,
+    Color: Color3?,
+    StatusColor: Color3?,
+    BackgroundColor: Color3?,
+    BackgroundTransparency: number?,
+    CornerRadius: number?,
+    Side: number?,
+    Items: { string }?,
+    Lines: { string }?,
+    Options: { string }?,
+}
+
+export type Banner = {
+    Type: "Banner",
+    Holder: Frame,
+    Frame: Frame,
+    TitleLabel: TextLabel,
+    StatusDot: Frame,
+    Divider: Frame,
+    ItemsContainer: Frame,
+    Visible: boolean,
+
+    SetTitle: (self: Banner, NewTitle: string) -> (),
+    SetColor: (self: Banner, NewColor: Color3) -> (),
+    SetItems: (self: Banner, NewItems: { string }) -> (),
+    SetLines: (self: Banner, NewItems: { string }) -> (),
+    AddItem: (self: Banner, ItemText: string) -> (),
+    Clear: (self: Banner) -> (),
+    SetVisible: (self: Banner, Visible: boolean) -> (),
+}
+
 export type PriorityListInfo = {
     Text: string?,
     Items: { string }?,
@@ -689,6 +722,7 @@ export type Element =
     | Video
     | UIPassthrough
     | Divider
+    | Banner
     | PriorityList
     | HomeBento
     | MacroStatus
@@ -712,6 +746,7 @@ export type BaseGroupbox = {
         InfoOrMarginTop: (string | number | { Text: string?, MarginTop: number?, MarginBottom: number?, Margin: number? })?,
         MarginBottom: number?
     ) -> Divider,
+    AddBanner: (self: Groupbox, Info: BannerInfo | string) -> Banner,
     AddLabel: (
         self: Groupbox,
         Info: { Text: string, DoesWrap: boolean?, Size: number?, Visible: boolean?, Idx: string? } | string,
@@ -810,6 +845,7 @@ export type Tab = {
         Info: { IsNormal: boolean?, LockSize: boolean?, Visible: boolean?, Title: string?, Text: string? }
     ) -> (),
     Resize: (self: Tab, ResizeWarningBox: boolean?) -> (),
+    AddBanner: (self: Tab, Info: BannerInfo | string) -> Banner,
     AddGroupbox: (
         self: Tab,
         Info: {
@@ -969,6 +1005,7 @@ export type Window = {
     IsSidebarCompacted: (self: Window) -> boolean,
     GetSidebarWidth: (self: Window) -> number,
     SetSidebarWidth: (self: Window, Width: number) -> (),
+    AddTabSection: (self: Window, Name: string?) -> (),
     AddTab: (
         self: Window,
         Info: { Name: string, Icon: string?, Description: string? } | string,
