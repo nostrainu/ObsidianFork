@@ -553,6 +553,130 @@ export type Divider = {
     Holder: Frame,
 }
 
+export type PriorityListInfo = {
+    Text: string?,
+    Items: { string }?,
+    AllowDrag: boolean?,
+    Disabled: boolean?,
+    Visible: boolean?,
+    Tooltip: string?,
+    Callback: ((Order: { string }) -> ())?,
+    Changed: ((Order: { string }) -> ())?,
+}
+
+export type PriorityList = {
+    Type: "PriorityList",
+    Value: { string },
+    Visible: boolean,
+    Holder: Frame,
+    Changed: ((Order: { string }) -> ())?,
+
+    GetValue: (self: PriorityList) -> { string },
+    MoveItem: (self: PriorityList, FromIdx: number, ToIdx: number) -> (),
+    SetValue: (self: PriorityList, NewOrder: { string }) -> (),
+    SetItems: (self: PriorityList, NewItems: { string }) -> (),
+    OnChanged: (self: PriorityList, Func: (Order: { string }) -> ()) -> (),
+    SetVisible: (self: PriorityList, State: boolean) -> (),
+}
+
+export type HomeBentoInfo = {
+    Visible: boolean?,
+    DisplayName: string?,
+    Username: string?,
+    Role: string?,
+    KeyType: string?,
+    Client: string?,
+    Avatar: string?,
+    DiscordText: string?,
+    DiscordUrl: string?,
+    GameName: string?,
+    PlaceId: number?,
+    UniverseId: number?,
+    PlaceVersion: number?,
+    JobId: string?,
+    BarCount: number?,
+    SampleInterval: number?,
+    HideNameDefault: boolean?,
+    HideAvatarDefault: boolean?,
+    OnAltsClick: (() -> ())?,
+    OnRejoin: (() -> ())?,
+    OnServerHop: (() -> ())?,
+}
+
+export type HomeBento = {
+    Type: "HomeBento",
+    Visible: boolean,
+    HideName: boolean,
+    HideAvatar: boolean,
+
+    SetTileAction: (self: HomeBento, TileKey: string, TargetOrCallback: (string | () -> ())?) -> (),
+    SetAutoJoin: (self: HomeBento, Enabled: boolean, DetailText: string?) -> (),
+    SetPriorityTop: (self: HomeBento, ItemName: string?) -> (),
+    SetMacroState: (self: HomeBento, StateText: string, DetailText: string?) -> (),
+    SetWebhookState: (self: HomeBento, Enabled: boolean, SubText: string?) -> (),
+    SetVisible: (self: HomeBento, State: boolean) -> (),
+}
+
+export type MacroStatusInfo = {
+    Visible: boolean?,
+}
+
+export type MacroStatusStateInfo = {
+    State: string?,
+    Current: string?,
+    Next: string?,
+    Progress: number?,
+}
+
+export type MacroStatus = {
+    Type: "MacroStatus",
+    Visible: boolean,
+
+    Update: (self: MacroStatus, StateInfo: MacroStatusStateInfo?) -> (),
+    SetText: (self: MacroStatus, Text: string) -> (),
+    SetVisible: (self: MacroStatus, Visible: boolean) -> (),
+}
+
+export type AfkHudStatInfo = {
+    Key: string,
+    Label: string?,
+    Value: string?,
+    Delta: string?,
+    AutoRuntime: boolean?,
+}
+
+export type AfkHudInfo = {
+    Title: string?,
+    Version: string?,
+    Invite: string?,
+    Status: string?,
+    DefaultBlackout: boolean?,
+    Disable3DOnBlackout: boolean?,
+    AutoIdle: boolean?,
+    AutoIdleDelay: number?,
+    AutoIdleBlackout: boolean?,
+    Stats: { AfkHudStatInfo }?,
+    OnToggle: ((Enabled: boolean) -> ())?,
+}
+
+export type AfkHud = {
+    SetBlackout: (self: AfkHud, State: boolean, Instant: boolean?) -> (),
+    SetStatus: (self: AfkHud, Text: string, Mode: ("active" | "idle" | "warn" | "error")?) -> (),
+    SetStat: (self: AfkHud, Key: string, Value: string | number, Delta: string?) -> (),
+    IsEnabled: (self: AfkHud) -> boolean,
+    SetEnabled: (self: AfkHud, Enabled: boolean, SkipWindowToggle: boolean?, ForceBlackout: boolean?) -> (),
+    SetAutoIdle: (self: AfkHud, Enabled: boolean, DelaySeconds: number?) -> (),
+    SetAutoIdleDelay: (self: AfkHud, DelaySeconds: number) -> (),
+    Toggle: (self: AfkHud) -> (),
+    Destroy: (self: AfkHud) -> (),
+}
+
+export type ConfigSwitcherOptions = {
+    Current: string?,
+    GetProfiles: (() -> { string })?,
+    OnSelect: ((ProfileName: string) -> ())?,
+}
+
 export type Element =
     Label
     | Button
@@ -565,6 +689,9 @@ export type Element =
     | Video
     | UIPassthrough
     | Divider
+    | PriorityList
+    | HomeBento
+    | MacroStatus
 export type Option =
     Toggle
     | Input
@@ -576,10 +703,15 @@ export type Option =
     | UIPassthrough
     | KeyPicker
     | ColorPicker
+    | PriorityList
 
 --// Container Types
 export type BaseGroupbox = {
-    AddDivider: (self: Groupbox, MarginTop: number?, MarginBottom: number?) -> (),
+    AddDivider: (
+        self: Groupbox,
+        InfoOrMarginTop: (string | number | { Text: string?, MarginTop: number?, MarginBottom: number?, Margin: number? })?,
+        MarginBottom: number?
+    ) -> Divider,
     AddLabel: (
         self: Groupbox,
         Info: { Text: string, DoesWrap: boolean?, Size: number?, Visible: boolean?, Idx: string? } | string,
@@ -596,6 +728,12 @@ export type BaseGroupbox = {
     AddImage: (self: Groupbox, Idx: string, Info: ImageInfo) -> Image,
     AddVideo: (self: Groupbox, Idx: string, Info: VideoInfo) -> Video,
     AddUIPassthrough: (self: Groupbox, Idx: string, Info: UIPassthroughInfo) -> UIPassthrough,
+    AddWelcomeCard: (self: Groupbox, Idx: string | { [string]: any }, Info: { [string]: any }?) -> any,
+    AddTelemetryCard: (self: Groupbox, Idx: string | { [string]: any }, Info: { [string]: any }?) -> any,
+    AddLinksCard: (self: Groupbox, Idx: string | { [string]: any }, Info: { [string]: any }?) -> any,
+    AddHomeBento: (self: Groupbox, Idx: (string | HomeBentoInfo)?, Info: HomeBentoInfo?) -> HomeBento,
+    AddMacroStatus: (self: Groupbox, Idx: (string | MacroStatusInfo)?, Info: MacroStatusInfo?) -> MacroStatus,
+    AddPriorityList: (self: Groupbox, Idx: string | PriorityListInfo, Info: PriorityListInfo?) -> PriorityList,
     AddDependencyBox: (self: Groupbox) -> DependencyBox,
     AddDependencyGroupbox: (self: Groupbox) -> DependencyGroupbox,
 }
@@ -672,12 +810,60 @@ export type Tab = {
         Info: { IsNormal: boolean?, LockSize: boolean?, Visible: boolean?, Title: string?, Text: string? }
     ) -> (),
     Resize: (self: Tab, ResizeWarningBox: boolean?) -> (),
-    AddGroupbox: (self: Tab, Info: { Side: number, Name: string, IconName: string? }) -> Groupbox,
-    AddLeftGroupbox: (self: Tab, Name: string, IconName: string?) -> Groupbox,
-    AddRightGroupbox: (self: Tab, Name: string, IconName: string?) -> Groupbox,
-    AddTabbox: (self: Tab, Info: { Side: number, Name: string? }) -> Tabbox,
-    AddLeftTabbox: (self: Tab, Name: string?) -> Tabbox,
-    AddRightTabbox: (self: Tab, Name: string?) -> Tabbox,
+    AddGroupbox: (
+        self: Tab,
+        Info: {
+            Side: number,
+            Name: string,
+            IconName: string?,
+            Center: boolean?,
+            Collapsible: boolean?,
+            DefaultCollapsed: boolean?,
+        }
+    ) -> Groupbox,
+    AddLeftGroupbox: (
+        self: Tab,
+        NameOrInfo: string | { Name: string, IconName: string?, Center: boolean?, Collapsible: boolean?, DefaultCollapsed: boolean? },
+        IconName: string?,
+        Center: boolean?,
+        Collapsible: boolean?,
+        DefaultCollapsed: boolean?
+    ) -> Groupbox,
+    AddRightGroupbox: (
+        self: Tab,
+        NameOrInfo: string | { Name: string, IconName: string?, Center: boolean?, Collapsible: boolean?, DefaultCollapsed: boolean? },
+        IconName: string?,
+        Center: boolean?,
+        Collapsible: boolean?,
+        DefaultCollapsed: boolean?
+    ) -> Groupbox,
+    AddMiddleGroupbox: (
+        self: Tab,
+        NameOrInfo: string | { Name: string, IconName: string?, Center: boolean?, Collapsible: boolean?, DefaultCollapsed: boolean? },
+        IconName: string?,
+        Center: boolean?,
+        Collapsible: boolean?,
+        DefaultCollapsed: boolean?
+    ) -> Groupbox,
+    AddTabbox: (self: Tab, Info: { Side: number, Name: string?, Collapsible: boolean?, DefaultCollapsed: boolean? }) -> Tabbox,
+    AddLeftTabbox: (
+        self: Tab,
+        NameOrInfo: (string | { Name: string?, Collapsible: boolean?, DefaultCollapsed: boolean? })?,
+        Collapsible: boolean?,
+        DefaultCollapsed: boolean?
+    ) -> Tabbox,
+    AddRightTabbox: (
+        self: Tab,
+        NameOrInfo: (string | { Name: string?, Collapsible: boolean?, DefaultCollapsed: boolean? })?,
+        Collapsible: boolean?,
+        DefaultCollapsed: boolean?
+    ) -> Tabbox,
+    AddMiddleTabbox: (
+        self: Tab,
+        NameOrInfo: (string | { Name: string?, Collapsible: boolean?, DefaultCollapsed: boolean? })?,
+        Collapsible: boolean?,
+        DefaultCollapsed: boolean?
+    ) -> Tabbox,
     Hover: (self: Tab, Hovering: boolean) -> (),
     Show: (self: Tab) -> (),
     Hide: (self: Tab) -> (),
@@ -776,6 +962,10 @@ export type Dialog = {
 }
 
 export type Window = {
+    FloatingButton: TextButton?,
+    SetFloatingIdle: ((State: boolean, Instant: boolean?) -> ())?,
+    AfkHud: AfkHud?,
+
     IsSidebarCompacted: (self: Window) -> boolean,
     GetSidebarWidth: (self: Window) -> number,
     SetSidebarWidth: (self: Window, Width: number) -> (),
@@ -793,6 +983,7 @@ export type Window = {
     ) -> KeyTab,
     AddDialog: (
         self: Window,
+        Idx: string,
         Info: {
             Title: string,
             Description: string?,
@@ -804,6 +995,13 @@ export type Window = {
             FooterButtons: { [string]: DialogButtonInfo }?
         }
     ) -> Dialog,
+    Toggle: (self: Window, Value: boolean?) -> (),
+    SetFooter: (self: Window, Footer: string) -> (),
+    SetStatus: (self: Window, Status: string) -> (),
+    SetCornerRadius: (self: Window, Radius: number) -> (),
+    SetConfigSwitcher: (self: Window, Opts: ConfigSwitcherOptions) -> (),
+    SetCurrentConfig: (self: Window, Name: string) -> (),
+    CreateAfkHud: (self: Window, Info: AfkHudInfo?) -> AfkHud,
     ChangeTitle: (self: Window, Title: string) -> (),
     ChangeBackgroundImage: (self: Window, Image: string) -> (),
     ChangeFooter: (self: Window, Footer: string) -> (),
@@ -924,7 +1122,19 @@ export type Library = {
         self: Library,
         WindowInfo: {
             Title: string?,
+            Version: string?,
             Footer: string?,
+            FooterLink: string?,
+            FooterLinkUrl: string?,
+            ShowFooterBar: boolean?,
+            ShowTabHeader: boolean?,
+            ShowHeaderSearch: boolean?,
+            ShowMinimizeButton: boolean?,
+            Theme: string?,
+            FloatingButton: boolean?,
+            ShowFloatingButton: boolean?,
+            FloatingIcon: string?,
+            LogoGlyph: string?,
             Position: UDim2?,
             Size: UDim2?,
             Icon: string?,
@@ -936,6 +1146,7 @@ export type Library = {
             DisableSearch: boolean?,
             SearchbarSize: UDim2?,
             GlobalSearch: boolean?,
+            ScrollLongText: boolean?,
             CornerRadius: number?,
             NotifySide: "Left" | "Right"?,
             ShowCustomCursor: boolean?,

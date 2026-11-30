@@ -110,6 +110,23 @@ local SaveManager = {} do
                 end
             end,
         },
+        PriorityList = {
+            Save = function(idx, object)
+                local items = {}
+                if type(object.Value) == "table" then
+                    for i, v in ipairs(object.Value) do
+                        items[i] = v
+                    end
+                end
+                return { type = "PriorityList", idx = idx, value = items }
+            end,
+            Load = function(idx, data)
+                local object = SaveManager.Library.Options[idx]
+                if object and type(data.value) == "table" and object.SetValue then
+                    object:SetValue(data.value)
+                end
+            end,
+        },
     }
 
     function SaveManager:SetLibrary(library)
@@ -520,6 +537,38 @@ local SaveManager = {} do
 
         -- self:LoadAutoloadConfig()
         self:SetIgnoreIndexes({ "SaveManager_ConfigList", "SaveManager_ConfigName" })
+    end
+
+    function SaveManager:AttachFooterSwitcher(Window, FallbackProfiles)
+        if not Window or typeof(Window.SetConfigSwitcher) ~= "function" then
+            return
+        end
+        local current = self:GetAutoloadConfig()
+        if not current or current == "none" or current == "" then
+            current = (FallbackProfiles and FallbackProfiles[1]) or "Default"
+        end
+        Window:SetConfigSwitcher({
+            Current = current,
+            GetProfiles = function()
+                local ok, list = pcall(function()
+                    return self:RefreshConfigList()
+                end)
+                if ok and typeof(list) == "table" and #list > 0 then
+                    return list
+                end
+                return FallbackProfiles or { "Default" }
+            end,
+            OnSelect = function(name)
+                local ok, loaded, err = pcall(function()
+                    return self:Load(name)
+                end)
+                if ok and loaded then
+                    self.Library:Notify({ Title = "Profile Loaded", Description = tostring(name), Time = 2.5 })
+                else
+                    self.Library:Notify({ Title = "Profile Selected", Description = tostring(name), Time = 2.2 })
+                end
+            end,
+        })
     end
 
     SaveManager:BuildFolderTree()
