@@ -12030,8 +12030,8 @@ function Library:CreateWindow(WindowInfo)
         end
 
         local AfkHeaderBtn = CreateHeaderIconButton("moon", 3, "AFK Mode", function()
-            if Window.AfkHud and Window.AfkHud.Toggle then
-                Window.AfkHud:Toggle()
+            if Library.AfkHud and Library.AfkHud.Toggle then
+                Library.AfkHud:Toggle()
             end
         end)
         if AfkHeaderBtn then
@@ -16028,6 +16028,7 @@ function Library:CreateWindow(WindowInfo)
         })
 
         Window.AfkHud = AfkHud
+        Library.AfkHud = AfkHud
         if Library.AfkHeaderBtn then
             Library.AfkHeaderBtn.Visible = true
         end
