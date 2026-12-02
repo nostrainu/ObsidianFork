@@ -9,6 +9,7 @@ local UserInputService: UserInputService = cloneref(game:GetService("UserInputSe
 local TextService: TextService = cloneref(game:GetService("TextService"))
 local Teams: Teams = cloneref(game:GetService("Teams"))
 local TweenService: TweenService = cloneref(game:GetService("TweenService"))
+local GuiService: GuiService = cloneref(game:GetService("GuiService"))
 
 local getgenv = getgenv or function()
     return shared
@@ -1512,6 +1513,16 @@ local ScreenGui = New("ScreenGui", {
 })
 ParentUI(ScreenGui)
 Library.ScreenGui = ScreenGui
+
+local function GetScreenGuiInsetOffset()
+    if ScreenGui and ScreenGui.IgnoreGuiInset then
+        local ok, topLeft = pcall(GuiService.GetGuiInset, GuiService)
+        if ok and typeof(topLeft) == "Vector2" then
+            return topLeft
+        end
+    end
+    return Vector2.zero
+end
 
 ScreenGui.DescendantRemoving:Connect(function(Instance)
     Library:RemoveFromRegistry(Instance)
@@ -14914,10 +14925,12 @@ function Library:CreateWindow(WindowInfo)
             local targetW = isIdle and COMPACT_W or EXPANDED_W
             local cam = workspace.CurrentCamera
             local vpY = (cam and cam.ViewportSize.Y > 0) and cam.ViewportSize.Y or 720
+            local inset = GetScreenGuiInsetOffset()
+            local minY = inset.Y + 36
             local curY = fabBtn.Position.Y.Scale ~= 0
                 and (fabBtn.Position.Y.Scale * vpY + fabBtn.Position.Y.Offset)
                 or fabBtn.Position.Y.Offset
-            curY = math.clamp(curY, 36, math.max(36, vpY - 36))
+            curY = math.clamp(curY, minY, math.max(minY, vpY - 36))
             local targetPos = UDim2.fromOffset(getEdgeCenterX(targetW), curY)
 
             local topRim = (isHovered or not isOpen) and Color3.fromRGB(142, 142, 162) or Color3.fromRGB(92, 92, 110)
@@ -15009,8 +15022,10 @@ function Library:CreateWindow(WindowInfo)
             if dragged then
                 local cam = workspace.CurrentCamera
                 local vp = (cam and cam.ViewportSize.X > 0) and cam.ViewportSize or Vector2.new(1280, 720)
-                local curX = fabBtn.AbsolutePosition.X + fabBtn.AbsoluteSize.X * 0.5
-                local curY = math.clamp(fabBtn.AbsolutePosition.Y + fabBtn.AbsoluteSize.Y * 0.5, 36, math.max(36, vp.Y - 36))
+                local inset = GetScreenGuiInsetOffset()
+                local minY = inset.Y + 36
+                local curX = fabBtn.AbsolutePosition.X + fabBtn.AbsoluteSize.X * 0.5 + inset.X
+                local curY = math.clamp(fabBtn.AbsolutePosition.Y + fabBtn.AbsoluteSize.Y * 0.5 + inset.Y, minY, math.max(minY, vp.Y - 36))
                 snappedLeft = (curX < vp.X * 0.5)
                 fabBtn.Position = UDim2.fromOffset(curX, curY)
                 applyFabState(false, false, snapTweenInfo)
@@ -15030,8 +15045,9 @@ function Library:CreateWindow(WindowInfo)
                 dragInput = input
                 idleToken += 1
 
-                local centerX = fabBtn.AbsolutePosition.X + fabBtn.AbsoluteSize.X * 0.5
-                local centerY = fabBtn.AbsolutePosition.Y + fabBtn.AbsoluteSize.Y * 0.5
+                local inset = GetScreenGuiInsetOffset()
+                local centerX = fabBtn.AbsolutePosition.X + fabBtn.AbsoluteSize.X * 0.5 + inset.X
+                local centerY = fabBtn.AbsolutePosition.Y + fabBtn.AbsoluteSize.Y * 0.5 + inset.Y
                 dragStartPos = Vector2.new(input.Position.X, input.Position.Y)
                 dragOriginCenter = Vector2.new(centerX, centerY)
                 dragTargetX = centerX
@@ -15087,8 +15103,10 @@ function Library:CreateWindow(WindowInfo)
                     local vp = (cam and cam.ViewportSize.X > 0) and cam.ViewportSize or Vector2.new(1280, 720)
                     local halfW = fabBtn.AbsoluteSize.X * 0.5 + 6
                     local halfH = fabBtn.AbsoluteSize.Y * 0.5 + 6
+                    local inset = GetScreenGuiInsetOffset()
+                    local minY = inset.Y + halfH
                     dragTargetX = math.clamp(dragOriginCenter.X + delta.X, halfW, math.max(halfW, vp.X - halfW))
-                    dragTargetY = math.clamp(dragOriginCenter.Y + delta.Y, halfH, math.max(halfH, vp.Y - halfH))
+                    dragTargetY = math.clamp(dragOriginCenter.Y + delta.Y, minY, math.max(minY, vp.Y - halfH))
                 end
             end
         end))
@@ -15114,7 +15132,9 @@ function Library:CreateWindow(WindowInfo)
             local cam = workspace.CurrentCamera
             local vp = (cam and cam.ViewportSize.X > 0) and cam.ViewportSize or Vector2.new(1280, 720)
             local targetW = isIdle and COMPACT_W or EXPANDED_W
-            local curY = math.clamp(fabBtn.AbsolutePosition.Y + fabBtn.AbsoluteSize.Y * 0.5, 36, math.max(36, vp.Y - 36))
+            local inset = GetScreenGuiInsetOffset()
+            local minY = inset.Y + 36
+            local curY = math.clamp(fabBtn.AbsolutePosition.Y + fabBtn.AbsoluteSize.Y * 0.5 + inset.Y, minY, math.max(minY, vp.Y - 36))
             fabBtn.Position = UDim2.fromOffset(getEdgeCenterX(targetW), curY)
         end
     end
@@ -15569,11 +15589,14 @@ function Library:CreateWindow(WindowInfo)
             local vp = (cam and cam.ViewportSize.X > 0) and cam.ViewportSize or Vector2.new(1280, 720)
             local scaledW = menuW * scale
             local scaledH = menuH * scale
-            local btnRight = fc.Button.AbsolutePosition.X + fc.Button.AbsoluteSize.X
+            local inset = GetScreenGuiInsetOffset()
+            local btnRight = fc.Button.AbsolutePosition.X + fc.Button.AbsoluteSize.X + inset.X
+            local btnTop = fc.Button.AbsolutePosition.Y + inset.Y
+            local btnBottom = btnTop + fc.Button.AbsoluteSize.Y
             local posX = math.clamp(math.floor(btnRight - scaledW), 8, math.max(8, math.floor(vp.X - scaledW - 8)))
-            local posY = math.floor(fc.Button.AbsolutePosition.Y + fc.Button.AbsoluteSize.Y + 6)
+            local posY = math.floor(btnBottom + 6)
             if posY + scaledH > vp.Y - 8 then
-                posY = math.max(8, math.floor(fc.Button.AbsolutePosition.Y - scaledH - 6))
+                posY = math.max(8, math.floor(btnTop - scaledH - 6))
             end
             fc.Menu.Position = UDim2.fromOffset(posX, posY)
         end
