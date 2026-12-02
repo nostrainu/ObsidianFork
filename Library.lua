@@ -14856,10 +14856,32 @@ function Library:CreateWindow(WindowInfo)
         local isIdle = false
         local snappedLeft = initLeft
         local idleToken = 0
+        local dragInput = nil
         local dragStartPos = Vector2.zero
-        local btnStartPos = fabBtn.Position
+        local dragOriginCenter = Vector2.zero
+        local dragTargetX = 0
+        local dragTargetY = 0
+        local dragCurrentX = 0
+        local dragCurrentY = 0
+        local dragRenderConn = nil
+        local activeFabTweens = {}
 
         local morphTweenInfo = TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+        local snapTweenInfo = TweenInfo.new(0.28, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+
+        local function cancelFabTweens()
+            for _, tw in ipairs(activeFabTweens) do
+                tw:Cancel()
+            end
+            table.clear(activeFabTweens)
+        end
+
+        local function playFabTween(inst, info, props)
+            local tw = TweenService:Create(inst, info, props)
+            table.insert(activeFabTweens, tw)
+            tw:Play()
+            return tw
+        end
 
         local function getEdgeCenterX(width)
             local cam = workspace.CurrentCamera
@@ -14871,13 +14893,26 @@ function Library:CreateWindow(WindowInfo)
             end
         end
 
-        local function applyFabState(targetIdle, instant)
+        local function stopDragLoop()
+            if dragRenderConn then
+                dragRenderConn:Disconnect()
+                dragRenderConn = nil
+            end
+        end
+
+        local function applyFabState(targetIdle, instant, customTweenInfo)
+            if isDragging then return end
+            cancelFabTweens()
             isIdle = targetIdle
             local isOpen = MainFrame.Visible
             local targetW = isIdle and COMPACT_W or EXPANDED_W
-            local curYScale = fabBtn.Position.Y.Scale
-            local curYOffset = fabBtn.Position.Y.Offset
-            local targetPos = isDragging and fabBtn.Position or UDim2.new(0, getEdgeCenterX(targetW), curYScale, curYOffset)
+            local cam = workspace.CurrentCamera
+            local vpY = (cam and cam.ViewportSize.Y > 0) and cam.ViewportSize.Y or 720
+            local curY = fabBtn.Position.Y.Scale ~= 0
+                and (fabBtn.Position.Y.Scale * vpY + fabBtn.Position.Y.Offset)
+                or fabBtn.Position.Y.Offset
+            curY = math.clamp(curY, 36, math.max(36, vpY - 36))
+            local targetPos = UDim2.fromOffset(getEdgeCenterX(targetW), curY)
 
             local topRim = (isHovered or not isOpen) and Color3.fromRGB(142, 142, 162) or Color3.fromRGB(92, 92, 110)
             local botRim = (isHovered or not isOpen) and Color3.fromRGB(54, 54, 66) or Color3.fromRGB(34, 34, 42)
@@ -14910,19 +14945,20 @@ function Library:CreateWindow(WindowInfo)
                 statusDot.Size = dotSize
                 statusDot.BackgroundTransparency = dotTrans
             else
-                TweenService:Create(fabBtn, morphTweenInfo, {
+                local twInfo = customTweenInfo or morphTweenInfo
+                playFabTween(fabBtn, twInfo, {
                     Size = UDim2.fromOffset(targetW, FAB_H),
                     Position = targetPos,
                     BackgroundTransparency = btnTrans,
-                }):Play()
-                TweenService:Create(fabStroke, morphTweenInfo, { Transparency = strokeTrans }):Play()
-                TweenService:Create(fabIcon, morphTweenInfo, { ImageTransparency = iconTrans }):Play()
-                TweenService:Create(fabTitle, TweenInfo.new(isIdle and 0.14 or 0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = titleTrans }):Play()
-                TweenService:Create(statusDot, morphTweenInfo, {
+                })
+                playFabTween(fabStroke, twInfo, { Transparency = strokeTrans })
+                playFabTween(fabIcon, twInfo, { ImageTransparency = iconTrans })
+                playFabTween(fabTitle, TweenInfo.new(isIdle and 0.14 or 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = titleTrans })
+                playFabTween(statusDot, twInfo, {
                     Position = dotPos,
                     Size = dotSize,
                     BackgroundTransparency = dotTrans,
-                }):Play()
+                })
             end
         end
 
@@ -14937,6 +14973,7 @@ function Library:CreateWindow(WindowInfo)
         end
 
         local function wakeFab()
+            if isDragging then return end
             idleToken += 1
             applyFabState(false, false)
             if not isHovered and not isDragging then
@@ -14946,44 +14983,64 @@ function Library:CreateWindow(WindowInfo)
 
         fabBtn.MouseEnter:Connect(function()
             isHovered = true
+            if isDragging then return end
             idleToken += 1
             applyFabState(false, false)
         end)
 
         fabBtn.MouseLeave:Connect(function()
             isHovered = false
+            if isDragging then return end
             applyFabState(false, false)
-            if not isDragging then
-                scheduleFabIdle()
-            end
+            scheduleFabIdle()
         end)
+
+        local function finishFabDrag()
+            if not isDragging then return end
+            isDragging = false
+            dragInput = nil
+            stopDragLoop()
+            if dragged then
+                local cam = workspace.CurrentCamera
+                local vp = (cam and cam.ViewportSize.X > 0) and cam.ViewportSize or Vector2.new(1280, 720)
+                local curX = fabBtn.AbsolutePosition.X + fabBtn.AbsoluteSize.X * 0.5
+                local curY = math.clamp(fabBtn.AbsolutePosition.Y + fabBtn.AbsoluteSize.Y * 0.5, 36, math.max(36, vp.Y - 36))
+                snappedLeft = (curX < vp.X * 0.5)
+                fabBtn.Position = UDim2.fromOffset(curX, curY)
+                applyFabState(false, false, snapTweenInfo)
+                scheduleFabIdle()
+            else
+                Window:Toggle()
+                wakeFab()
+            end
+        end
 
         fabBtn.InputBegan:Connect(function(input)
             if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                cancelFabTweens()
+                stopDragLoop()
                 isDragging = true
                 dragged = false
+                dragInput = input
                 idleToken += 1
-                if isIdle then
-                    applyFabState(false, true)
-                end
+
+                local centerX = fabBtn.AbsolutePosition.X + fabBtn.AbsoluteSize.X * 0.5
+                local centerY = fabBtn.AbsolutePosition.Y + fabBtn.AbsoluteSize.Y * 0.5
                 dragStartPos = Vector2.new(input.Position.X, input.Position.Y)
-                btnStartPos = fabBtn.Position
-                input.Changed:Connect(function()
-                    if input.UserInputState == Enum.UserInputState.End and isDragging then
-                        isDragging = false
-                        if dragged then
-                            local cam = workspace.CurrentCamera
-                            local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-                            local curX = fabBtn.AbsolutePosition.X + fabBtn.AbsoluteSize.X * 0.5
-                            local curY = math.clamp(fabBtn.AbsolutePosition.Y + fabBtn.AbsoluteSize.Y * 0.5, 36, vp.Y - 36)
-                            snappedLeft = (curX < vp.X * 0.5)
-                            fabBtn.Position = UDim2.fromOffset(curX, curY)
-                            applyFabState(false, false)
-                            scheduleFabIdle()
-                        else
-                            Window:Toggle()
-                            wakeFab()
+                dragOriginCenter = Vector2.new(centerX, centerY)
+                dragTargetX = centerX
+                dragTargetY = centerY
+                dragCurrentX = centerX
+                dragCurrentY = centerY
+
+                local endConn
+                endConn = input.Changed:Connect(function()
+                    if input.UserInputState == Enum.UserInputState.End or input.UserInputState == Enum.UserInputState.Cancel then
+                        if endConn then
+                            endConn:Disconnect()
+                            endConn = nil
                         end
+                        finishFabDrag()
                     end
                 end)
             end
@@ -14991,15 +15048,49 @@ function Library:CreateWindow(WindowInfo)
 
         Library:GiveSignal(UserInputService.InputChanged:Connect(function(input)
             if not isDragging then return end
-            if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            if input.UserInputType == Enum.UserInputType.MouseMovement or (input.UserInputType == Enum.UserInputType.Touch and input == dragInput) then
                 local cur = Vector2.new(input.Position.X, input.Position.Y)
                 local delta = cur - dragStartPos
-                if delta.Magnitude > 5 then dragged = true end
+                if not dragged and delta.Magnitude > 4 then
+                    dragged = true
+                    cancelFabTweens()
+                    fabBtn.Position = UDim2.fromOffset(dragCurrentX, dragCurrentY)
+                    fabBtn.BackgroundTransparency = 0.02
+                    fabStroke.Transparency = 0
+                    fabIcon.ImageTransparency = 0
+                    statusDot.BackgroundTransparency = 0
+                    strokeGrad.Color = ColorSequence.new({
+                        ColorSequenceKeypoint.new(0, Color3.fromRGB(162, 162, 184)),
+                        ColorSequenceKeypoint.new(1, Color3.fromRGB(64, 64, 78)),
+                    })
+                    if not dragRenderConn then
+                        dragRenderConn = RunService.RenderStepped:Connect(function(dt)
+                            if not isDragging or not fabBtn.Parent then
+                                stopDragLoop()
+                                return
+                            end
+                            local alpha = 1 - math.exp(-38 * math.min(dt, 0.05))
+                            dragCurrentX = dragCurrentX + (dragTargetX - dragCurrentX) * alpha
+                            dragCurrentY = dragCurrentY + (dragTargetY - dragCurrentY) * alpha
+                            fabBtn.Position = UDim2.fromOffset(dragCurrentX, dragCurrentY)
+                        end)
+                    end
+                end
                 if dragged then
-                    fabBtn.Position = UDim2.new(btnStartPos.X.Scale, btnStartPos.X.Offset + delta.X, btnStartPos.Y.Scale, btnStartPos.Y.Offset + delta.Y)
+                    local cam = workspace.CurrentCamera
+                    local vp = (cam and cam.ViewportSize.X > 0) and cam.ViewportSize or Vector2.new(1280, 720)
+                    local halfW = fabBtn.AbsoluteSize.X * 0.5 + 6
+                    local halfH = fabBtn.AbsoluteSize.Y * 0.5 + 6
+                    dragTargetX = math.clamp(dragOriginCenter.X + delta.X, halfW, math.max(halfW, vp.X - halfW))
+                    dragTargetY = math.clamp(dragOriginCenter.Y + delta.Y, halfH, math.max(halfH, vp.Y - halfH))
                 end
             end
         end))
+
+        Library:OnUnload(function()
+            stopDragLoop()
+            cancelFabTweens()
+        end)
 
         MainFrame:GetPropertyChangedSignal("Visible"):Connect(function()
             wakeFab()
