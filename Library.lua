@@ -174,6 +174,14 @@ do
         return success, errorMessage
     end
 
+    if isfolder and makefolder then
+        for _, dirPath in ipairs({ "BobCat", "BobCat/Assets", "BobCat/Key", "BobCat/Games" }) do
+            if not isfolder(dirPath) then
+                pcall(makefolder, dirPath)
+            end
+        end
+    end
+
     for AssetName, _ in CustomImageManagerAssets do
         CustomImageManager.DownloadAsset(AssetName)
     end
@@ -2512,7 +2520,10 @@ function Library:CreateKeySystem(KeyInfo)
     KeyInfo = KeyInfo or {}
     local TitleText = KeyInfo.Title or "Key System"
     local CorrectKey = KeyInfo.Key
-    local SavePath = KeyInfo.SavePath
+    local SavePath = KeyInfo.SavePath or "BobCat/Key/key.txt"
+    if typeof(SavePath) == "string" then
+        SavePath = SavePath:gsub("^BobCat/Keys/", "BobCat/Key/"):gsub("^bobcat/Keys/", "BobCat/Key/"):gsub("^bobcat/keys/", "BobCat/Key/")
+    end
     local DiscordUrl = KeyInfo.Discord or ""
     local LogoAsset = KeyInfo.Logo or "rbxassetid://0"
     local SuccessCallback = KeyInfo.Callback
@@ -15114,13 +15125,25 @@ function Library:CreateWindow(WindowInfo)
         Opts = Opts or {}
         fc.GetProfiles = Opts.GetProfiles
         fc.OnSelect = Opts.OnSelect
+        fc.OnCreate = Opts.OnCreate
+        fc.OnRename = Opts.OnRename
+        fc.OnDelete = Opts.OnDelete
+        fc.MaxProfiles = math.max(1, tonumber(Opts.MaxProfiles) or 5)
         fc.Current = tostring(Opts.Current or "Default")
         fc.HasSwitcher = true
         fc.Label.Text = fc.Current
         fc.Button.Visible = true
 
         local checkAsset = Library:GetCustomIcon("check")
+        local plusAsset = Library:GetCustomIcon("plus")
+        local editAsset = Library:GetCustomIcon("pencil")
+        local trashAsset = Library:GetCustomIcon("trash")
+        local editingName = nil
+        local isCreating = false
+
         local function closeMenu()
+            editingName = nil
+            isCreating = false
             fc.Open = false
             fc.Menu.Visible = false
             if fc.Chevron then
@@ -15129,103 +15152,416 @@ function Library:CreateWindow(WindowInfo)
         end
         fc.Close = closeMenu
 
-        local function rebuildMenu()
+        local rebuildMenu
+        rebuildMenu = function()
             for _, ch in ipairs(fc.Menu:GetChildren()) do
                 if ch:IsA("GuiObject") then ch:Destroy() end
             end
             local list = (typeof(fc.GetProfiles) == "function") and fc.GetProfiles() or {}
             if #list == 0 then
-                list = { fc.Current }
+                list = { "Default" }
             end
-            local menuW, rowH, rowGap, padY = 180, 28, 4, 12
+
+            local maxCount = fc.MaxProfiles or 5
+            local canCreate = (#list < maxCount) and (typeof(fc.OnCreate) == "function")
+            local hasRename = typeof(fc.OnRename) == "function"
+            local hasDelete = typeof(fc.OnDelete) == "function"
+            local isCurrentCustom = (fc.Current ~= "Default")
+            if not canCreate then
+                isCreating = false
+            end
+            local showDock = canCreate or hasRename or hasDelete
+
+            local menuW, rowH, rowGap, padY = 156, 28, 4, 12
             local count = #list
-            local visCount = math.clamp(count, 1, 6)
-            local menuH = visCount * rowH + math.max(0, visCount - 1) * rowGap + padY
-            local canvasH = count * rowH + math.max(0, count - 1) * rowGap + padY
+            local footerH = showDock and (1 + rowGap + 28 + rowGap) or 0
+            local contentH = count * rowH + math.max(0, count - 1) * rowGap + footerH + padY
+            local menuH = math.min(contentH, 240)
             fc.Menu.Size = UDim2.fromOffset(menuW, menuH)
-            fc.Menu.CanvasSize = UDim2.fromOffset(0, canvasH)
+            fc.Menu.CanvasSize = UDim2.fromOffset(0, contentH)
 
             for idx, profName in ipairs(list) do
                 local nameStr = tostring(profName)
+                local isDefault = (nameStr == "Default")
                 local isSel = (nameStr == fc.Current)
+                local isEditingThis = (not isDefault) and (editingName == nameStr)
                 local hovered = false
 
                 local row = New("Frame", {
                     BackgroundColor3 = isSel and Color3.fromRGB(34, 34, 44) or Color3.fromRGB(29, 29, 38),
-                    BackgroundTransparency = isSel and 0 or 1,
+                    BackgroundTransparency = (isSel or isEditingThis) and 0 or 1,
                     Size = UDim2.new(1, 0, 0, rowH),
                     LayoutOrder = idx,
                     ZIndex = 46,
                     Parent = fc.Menu,
                 })
                 New("UICorner", { CornerRadius = UDim.new(0, 5), Parent = row })
-                local rStroke = Library:ApplyRimStroke(row, Color3.fromRGB(74, 74, 90), Color3.fromRGB(38, 38, 48), 1, isSel and 0.2 or 1)
+                local rStroke = Library:ApplyRimStroke(
+                    row,
+                    isEditingThis and Color3.fromRGB(132, 132, 156) or Color3.fromRGB(74, 74, 90),
+                    Color3.fromRGB(38, 38, 48),
+                    1,
+                    isEditingThis and 0.05 or (isSel and 0.2 or 1)
+                )
 
-                local lbl = New("TextLabel", {
-                    BackgroundTransparency = 1,
-                    Position = UDim2.fromOffset(9, 0),
-                    Size = UDim2.new(1, -30, 1, 0),
-                    Text = isSel and ("<b>" .. nameStr .. "</b>") or nameStr,
-                    TextColor3 = isSel and Color3.fromRGB(244, 244, 250) or Color3.fromRGB(168, 168, 182),
-                    TextSize = 12,
-                    TextTruncate = Enum.TextTruncate.AtEnd,
-                    TextXAlignment = Enum.TextXAlignment.Left,
-                    ZIndex = 47,
-                    Parent = row,
+                if isEditingThis then
+                    local editBox = New("TextBox", {
+                        BackgroundColor3 = Color3.fromRGB(16, 16, 22),
+                        Position = UDim2.fromOffset(4, 3),
+                        Size = UDim2.new(1, -30, 1, -6),
+                        Text = nameStr,
+                        PlaceholderText = "Name...",
+                        PlaceholderColor3 = Color3.fromRGB(108, 108, 124),
+                        TextColor3 = Color3.fromRGB(244, 244, 250),
+                        TextSize = 11,
+                        FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Medium),
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        ClearTextOnFocus = false,
+                        ZIndex = 50,
+                        Parent = row,
+                    })
+                    New("UICorner", { CornerRadius = UDim.new(0, 4), Parent = editBox })
+                    New("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), Parent = editBox })
+
+                    local confirmBtn = New("TextButton", {
+                        AnchorPoint = Vector2.new(1, 0.5),
+                        Position = UDim2.new(1, -4, 0.5, 0),
+                        Size = UDim2.fromOffset(20, 20),
+                        BackgroundColor3 = Color3.fromRGB(40, 40, 52),
+                        AutoButtonColor = false,
+                        Text = "",
+                        ZIndex = 50,
+                        Parent = row,
+                    })
+                    New("UICorner", { CornerRadius = UDim.new(0, 4), Parent = confirmBtn })
+                    New("ImageLabel", {
+                        AnchorPoint = Vector2.new(0.5, 0.5),
+                        Position = UDim2.fromScale(0.5, 0.5),
+                        Size = UDim2.fromOffset(12, 12),
+                        BackgroundTransparency = 1,
+                        Image = checkAsset and checkAsset.Url or "",
+                        ImageRectOffset = checkAsset and checkAsset.ImageRectOffset or Vector2.zero,
+                        ImageRectSize = checkAsset and checkAsset.ImageRectSize or Vector2.zero,
+                        ImageColor3 = Color3.fromRGB(110, 215, 160),
+                        ZIndex = 51,
+                        Parent = confirmBtn,
+                    })
+
+                    local committed = false
+                    local function commitRename()
+                        if committed then return end
+                        committed = true
+                        local nextName = tostring(editBox.Text or ""):gsub("[%c\\/:*?\"<>|]", ""):match("^%s*(.-)%s*$")
+                        editingName = nil
+                        if nextName and nextName ~= "" and nextName ~= nameStr and nextName ~= "Default" and typeof(fc.OnRename) == "function" then
+                            local ok, finalName = Library:SafeCallback(fc.OnRename, nameStr, nextName)
+                            if ok ~= false then
+                                local applied = (typeof(finalName) == "string" and finalName ~= "") and finalName or nextName
+                                if fc.Current == nameStr then
+                                    fc.Current = applied
+                                    fc.Label.Text = applied
+                                end
+                            end
+                        end
+                        rebuildMenu()
+                    end
+
+                    confirmBtn.MouseButton1Click:Connect(commitRename)
+                    editBox.FocusLost:Connect(function(enterPressed)
+                        if enterPressed then
+                            commitRename()
+                        else
+                            task.delay(0.08, function()
+                                if not committed and editingName == nameStr then
+                                    editingName = nil
+                                    rebuildMenu()
+                                end
+                            end)
+                        end
+                    end)
+                    task.defer(function()
+                        if editBox.Parent then
+                            editBox:CaptureFocus()
+                        end
+                    end)
+                else
+                    local lbl = New("TextLabel", {
+                        BackgroundTransparency = 1,
+                        Position = UDim2.fromOffset(9, 0),
+                        Size = UDim2.new(1, -30, 1, 0),
+                        Text = isSel and ("<b>" .. nameStr .. "</b>") or nameStr,
+                        TextColor3 = isSel and Color3.fromRGB(244, 244, 250) or Color3.fromRGB(168, 168, 182),
+                        TextSize = 12,
+                        TextTruncate = Enum.TextTruncate.AtEnd,
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        ZIndex = 47,
+                        Parent = row,
+                    })
+                    local chk = New("ImageLabel", {
+                        AnchorPoint = Vector2.new(1, 0.5),
+                        Position = UDim2.new(1, -9, 0.5, 0),
+                        Size = UDim2.fromOffset(12, 12),
+                        BackgroundTransparency = 1,
+                        Image = checkAsset and checkAsset.Url or "",
+                        ImageRectOffset = checkAsset and checkAsset.ImageRectOffset or Vector2.zero,
+                        ImageRectSize = checkAsset and checkAsset.ImageRectSize or Vector2.zero,
+                        ImageColor3 = Color3.fromRGB(238, 238, 248),
+                        ImageTransparency = isSel and 0 or 1,
+                        ZIndex = 47,
+                        Parent = row,
+                    })
+                    local hit = New("TextButton", {
+                        BackgroundTransparency = 1,
+                        AutoButtonColor = false,
+                        Size = UDim2.fromScale(1, 1),
+                        Text = "",
+                        ZIndex = 48,
+                        Parent = row,
+                    })
+
+                    local function paint()
+                        if isSel then
+                            row.BackgroundColor3 = hovered and Color3.fromRGB(42, 42, 54) or Color3.fromRGB(34, 34, 44)
+                            row.BackgroundTransparency = 0
+                            rStroke.Transparency = 0.2
+                            lbl.TextColor3 = Color3.fromRGB(244, 244, 250)
+                            chk.ImageTransparency = 0
+                        elseif hovered then
+                            row.BackgroundColor3 = Color3.fromRGB(29, 29, 38)
+                            row.BackgroundTransparency = 0
+                            rStroke.Transparency = 0.55
+                            lbl.TextColor3 = Color3.fromRGB(224, 224, 236)
+                            chk.ImageTransparency = 1
+                        else
+                            row.BackgroundTransparency = 1
+                            rStroke.Transparency = 1
+                            lbl.TextColor3 = Color3.fromRGB(168, 168, 182)
+                            chk.ImageTransparency = 1
+                        end
+                    end
+
+                    hit.MouseEnter:Connect(function() hovered = true paint() end)
+                    hit.MouseLeave:Connect(function() hovered = false paint() end)
+                    hit.MouseButton1Click:Connect(function()
+                        fc.Current = nameStr
+                        fc.Label.Text = nameStr
+                        editingName = nil
+                        isCreating = false
+                        if typeof(fc.OnSelect) == "function" then
+                            Library:SafeCallback(fc.OnSelect, nameStr)
+                        end
+                        rebuildMenu()
+                    end)
+                end
+            end
+
+            if showDock then
+                local div = New("Frame", {
+                    BackgroundColor3 = Color3.fromRGB(56, 56, 70),
+                    BorderSizePixel = 0,
+                    Size = UDim2.new(1, 0, 0, 1),
+                    LayoutOrder = count + 1,
+                    ZIndex = 46,
+                    Parent = fc.Menu,
                 })
-                local chk = New("ImageLabel", {
-                    AnchorPoint = Vector2.new(1, 0.5),
-                    Position = UDim2.new(1, -9, 0.5, 0),
-                    Size = UDim2.fromOffset(13, 13),
-                    BackgroundTransparency = 1,
-                    Image = checkAsset and checkAsset.Url or "",
-                    ImageRectOffset = checkAsset and checkAsset.ImageRectOffset or Vector2.zero,
-                    ImageRectSize = checkAsset and checkAsset.ImageRectSize or Vector2.zero,
-                    ImageColor3 = Color3.fromRGB(238, 238, 248),
-                    ImageTransparency = isSel and 0 or 1,
-                    ZIndex = 47,
-                    Parent = row,
-                })
-                local hit = New("TextButton", {
-                    BackgroundTransparency = 1,
-                    AutoButtonColor = false,
-                    Size = UDim2.fromScale(1, 1),
-                    Text = "",
-                    ZIndex = 48,
-                    Parent = row,
+                New("UIGradient", {
+                    Transparency = NumberSequence.new({
+                        NumberSequenceKeypoint.new(0, 1),
+                        NumberSequenceKeypoint.new(0.15, 0.35),
+                        NumberSequenceKeypoint.new(0.5, 0.2),
+                        NumberSequenceKeypoint.new(0.85, 0.35),
+                        NumberSequenceKeypoint.new(1, 1),
+                    }),
+                    Parent = div,
                 })
 
-                local function paint()
-                    if isSel then
-                        row.BackgroundColor3 = hovered and Color3.fromRGB(42, 42, 54) or Color3.fromRGB(34, 34, 44)
-                        row.BackgroundTransparency = 0
-                        rStroke.Transparency = 0.2
-                        lbl.TextColor3 = Color3.fromRGB(244, 244, 250)
-                        chk.ImageTransparency = 0
-                    elseif hovered then
-                        row.BackgroundColor3 = Color3.fromRGB(29, 29, 38)
-                        row.BackgroundTransparency = 0
-                        rStroke.Transparency = 0.55
-                        lbl.TextColor3 = Color3.fromRGB(224, 224, 236)
-                        chk.ImageTransparency = 1
-                    else
-                        row.BackgroundTransparency = 1
-                        rStroke.Transparency = 1
-                        lbl.TextColor3 = Color3.fromRGB(168, 168, 182)
-                        chk.ImageTransparency = 1
+                local dockRow = New("Frame", {
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 28),
+                    LayoutOrder = count + 2,
+                    ZIndex = 46,
+                    Parent = fc.Menu,
+                })
+
+                if isCreating then
+                    local createBox = New("TextBox", {
+                        BackgroundColor3 = Color3.fromRGB(16, 16, 22),
+                        Position = UDim2.fromOffset(0, 2),
+                        Size = UDim2.new(1, -28, 1, -4),
+                        Text = "",
+                        PlaceholderText = "Profile name...",
+                        PlaceholderColor3 = Color3.fromRGB(108, 108, 124),
+                        TextColor3 = Color3.fromRGB(244, 244, 250),
+                        TextSize = 11,
+                        FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Medium),
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        ClearTextOnFocus = false,
+                        ZIndex = 50,
+                        Parent = dockRow,
+                    })
+                    New("UICorner", { CornerRadius = UDim.new(0, 5), Parent = createBox })
+                    Library:ApplyRimStroke(createBox, Color3.fromRGB(118, 118, 142), Color3.fromRGB(44, 44, 58), 1, 0)
+                    New("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 7), Parent = createBox })
+
+                    local okBtn = New("TextButton", {
+                        AnchorPoint = Vector2.new(1, 0.5),
+                        Position = UDim2.new(1, 0, 0.5, 0),
+                        Size = UDim2.fromOffset(24, 24),
+                        BackgroundColor3 = Color3.fromRGB(38, 38, 50),
+                        AutoButtonColor = false,
+                        Text = "",
+                        ZIndex = 50,
+                        Parent = dockRow,
+                    })
+                    New("UICorner", { CornerRadius = UDim.new(0, 5), Parent = okBtn })
+                    Library:ApplyRimStroke(okBtn, Color3.fromRGB(96, 96, 118), Color3.fromRGB(40, 40, 52), 1, 0)
+                    New("ImageLabel", {
+                        AnchorPoint = Vector2.new(0.5, 0.5),
+                        Position = UDim2.fromScale(0.5, 0.5),
+                        Size = UDim2.fromOffset(12, 12),
+                        BackgroundTransparency = 1,
+                        Image = checkAsset and checkAsset.Url or "",
+                        ImageRectOffset = checkAsset and checkAsset.ImageRectOffset or Vector2.zero,
+                        ImageRectSize = checkAsset and checkAsset.ImageRectSize or Vector2.zero,
+                        ImageColor3 = Color3.fromRGB(110, 215, 160),
+                        ZIndex = 51,
+                        Parent = okBtn,
+                    })
+
+                    local created = false
+                    local function commitCreate()
+                        if created then return end
+                        created = true
+                        local newName = tostring(createBox.Text or ""):gsub("[%c\\/:*?\"<>|]", ""):match("^%s*(.-)%s*$")
+                        isCreating = false
+                        if newName and newName ~= "" and newName ~= "Default" then
+                            local ok, finalName = Library:SafeCallback(fc.OnCreate, newName)
+                            if ok ~= false then
+                                local applied = (typeof(finalName) == "string" and finalName ~= "") and finalName or newName
+                                fc.Current = applied
+                                fc.Label.Text = applied
+                            end
+                        end
+                        rebuildMenu()
+                    end
+
+                    okBtn.MouseButton1Click:Connect(commitCreate)
+                    createBox.FocusLost:Connect(function(enterPressed)
+                        if enterPressed then
+                            commitCreate()
+                        else
+                            task.delay(0.08, function()
+                                if not created and isCreating then
+                                    isCreating = false
+                                    rebuildMenu()
+                                end
+                            end)
+                        end
+                    end)
+                    task.defer(function()
+                        if createBox.Parent then
+                            createBox:CaptureFocus()
+                        end
+                    end)
+                else
+                    New("UIListLayout", {
+                        FillDirection = Enum.FillDirection.Horizontal,
+                        HorizontalAlignment = Enum.HorizontalAlignment.Center,
+                        VerticalAlignment = Enum.VerticalAlignment.Center,
+                        Padding = UDim.new(0, 6),
+                        SortOrder = Enum.SortOrder.LayoutOrder,
+                        Parent = dockRow,
+                    })
+
+                    local function makeDockBtn(order, iconAsset, enabled, isDanger, onClick)
+                        local btn = New("TextButton", {
+                            Size = UDim2.fromOffset(26, 26),
+                            BackgroundColor3 = Color3.new(1, 1, 1),
+                            BackgroundTransparency = enabled and 0 or 0.55,
+                            AutoButtonColor = false,
+                            Active = enabled,
+                            Text = "",
+                            LayoutOrder = order,
+                            ZIndex = 48,
+                            Parent = dockRow,
+                        })
+                        Library:ApplyControlSheen(btn)
+                        New("UICorner", { CornerRadius = UDim.new(0, 6), Parent = btn })
+                        local bStroke = Library:ApplyRimStroke(
+                            btn,
+                            enabled and Color3.fromRGB(76, 76, 94) or Color3.fromRGB(48, 48, 60),
+                            Color3.fromRGB(34, 34, 44),
+                            1,
+                            enabled and 0 or 0.5
+                        )
+                        local bGrad = bStroke:FindFirstChildOfClass("UIGradient")
+                        local bIc = New("ImageLabel", {
+                            AnchorPoint = Vector2.new(0.5, 0.5),
+                            Position = UDim2.fromScale(0.5, 0.5),
+                            Size = UDim2.fromOffset(12, 12),
+                            BackgroundTransparency = 1,
+                            Image = iconAsset and iconAsset.Url or "",
+                            ImageRectOffset = iconAsset and iconAsset.ImageRectOffset or Vector2.zero,
+                            ImageRectSize = iconAsset and iconAsset.ImageRectSize or Vector2.zero,
+                            ImageColor3 = enabled and Color3.fromRGB(196, 196, 212) or Color3.fromRGB(96, 96, 112),
+                            ImageTransparency = enabled and 0 or 0.45,
+                            ZIndex = 49,
+                            Parent = btn,
+                        })
+
+                        if enabled then
+                            btn.MouseEnter:Connect(function()
+                                bStroke.Color = Color3.new(1, 1, 1)
+                                if bGrad then
+                                    bGrad.Color = ColorSequence.new({
+                                        ColorSequenceKeypoint.new(0, isDanger and Color3.fromRGB(190, 82, 92) or Color3.fromRGB(136, 136, 158)),
+                                        ColorSequenceKeypoint.new(1, isDanger and Color3.fromRGB(94, 40, 48) or Color3.fromRGB(58, 58, 72)),
+                                    })
+                                end
+                                bIc.ImageColor3 = isDanger and Color3.fromRGB(245, 118, 128) or Color3.fromRGB(246, 246, 252)
+                            end)
+                            btn.MouseLeave:Connect(function()
+                                bStroke.Color = Color3.new(1, 1, 1)
+                                if bGrad then
+                                    bGrad.Color = ColorSequence.new({
+                                        ColorSequenceKeypoint.new(0, Color3.fromRGB(76, 76, 94)),
+                                        ColorSequenceKeypoint.new(1, Color3.fromRGB(34, 34, 44)),
+                                    })
+                                end
+                                bIc.ImageColor3 = Color3.fromRGB(196, 196, 212)
+                            end)
+                            btn.MouseButton1Click:Connect(onClick)
+                        end
+                    end
+
+                    if canCreate then
+                        makeDockBtn(1, plusAsset, true, false, function()
+                            editingName = nil
+                            isCreating = true
+                            rebuildMenu()
+                        end)
+                    end
+                    if hasRename then
+                        makeDockBtn(2, editAsset, isCurrentCustom, false, function()
+                            isCreating = false
+                            editingName = fc.Current
+                            rebuildMenu()
+                        end)
+                    end
+                    if hasDelete then
+                        makeDockBtn(3, trashAsset, isCurrentCustom, true, function()
+                            local target = fc.Current
+                            if target == "Default" then return end
+                            local ok = Library:SafeCallback(fc.OnDelete, target)
+                            if ok ~= false then
+                                fc.Current = "Default"
+                                fc.Label.Text = "Default"
+                                editingName = nil
+                                rebuildMenu()
+                            end
+                        end)
                     end
                 end
-
-                hit.MouseEnter:Connect(function() hovered = true paint() end)
-                hit.MouseLeave:Connect(function() hovered = false paint() end)
-                hit.MouseButton1Click:Connect(function()
-                    fc.Current = nameStr
-                    fc.Label.Text = nameStr
-                    closeMenu()
-                    if typeof(fc.OnSelect) == "function" then
-                        Library:SafeCallback(fc.OnSelect, nameStr)
-                    end
-                end)
             end
 
             local scale = math.max(Library.DPIScale or 1, 0.01)
@@ -15241,7 +15577,6 @@ function Library:CreateWindow(WindowInfo)
             end
             fc.Menu.Position = UDim2.fromOffset(posX, posY)
         end
-
         if not fc.Wired then
             fc.Wired = true
             local sGrad = fc.Stroke:FindFirstChildOfClass("UIGradient")

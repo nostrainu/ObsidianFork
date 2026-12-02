@@ -708,8 +708,12 @@ export type AfkHud = {
 
 export type ConfigSwitcherOptions = {
     Current: string?,
+    MaxProfiles: number?,
     GetProfiles: (() -> { string })?,
     OnSelect: ((ProfileName: string) -> ())?,
+    OnCreate: ((ProfileName: string) -> (boolean?, string?))?,
+    OnRename: ((OldName: string, NewName: string) -> (boolean?, string?))?,
+    OnDelete: ((ProfileName: string) -> boolean?)?,
 }
 
 export type Element =
