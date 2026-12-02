@@ -707,7 +707,7 @@ end
 local function IsClickInput(Input: InputObject, IncludeM2: boolean?)
     return IsMouseInput(Input, IncludeM2)
         and Input.UserInputState == Enum.UserInputState.Begin
-        and Library.IsRobloxFocused
+        and (Library.IsRobloxFocused or RunService:IsStudio())
 end
 local function IsHoverInput(Input: InputObject)
     return (Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch)
@@ -716,7 +716,7 @@ end
 local function IsDragInput(Input: InputObject, IncludeM2: boolean?)
     return IsMouseInput(Input, IncludeM2)
         and (Input.UserInputState == Enum.UserInputState.Begin or Input.UserInputState == Enum.UserInputState.Change)
-        and Library.IsRobloxFocused
+        and (Library.IsRobloxFocused or RunService:IsStudio())
 end
 
 local function GetTableSize(Table: { [any]: any })
@@ -9268,10 +9268,11 @@ do
 
         local Groupbox = self
         local Container = Groupbox.Container
+        local initialValue = math.clamp(tonumber(Info.Default) or Info.Min, Info.Min, Info.Max)
 
         local Slider = {
             Text = Info.Text,
-            Value = Info.Default,
+            Value = initialValue,
 
             Min = Info.Min,
             Max = Info.Max,
@@ -9297,101 +9298,102 @@ do
 
         local Holder = New("Frame", {
             BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, Info.Compact and 20 or 34),
+            Size = UDim2.new(1, 0, 0, 22),
             Visible = Slider.Visible,
             Parent = Container,
         })
 
-        local SliderLabel
-        if not Info.Compact then
-            SliderLabel = New("TextLabel", {
-                BackgroundTransparency = 1,
-                Size = UDim2.new(0.58, 0, 0, 14),
-                Text = Slider.Text,
-                TextSize = 12,
-                TextColor3 = "MutedColor",
-                TextXAlignment = Enum.TextXAlignment.Left,
-                TextTruncate = Enum.TextTruncate.AtEnd,
-                Parent = Holder,
-            })
-        end
-
         local Bar = New("TextButton", {
             Active = not Slider.Disabled,
-            AnchorPoint = Vector2.new(0, 1),
-            BackgroundColor3 = Color3.fromRGB(22, 22, 28),
-            Position = UDim2.new(0, 0, 1, -3),
-            Size = UDim2.new(1, 0, 0, Info.Compact and 14 or 9),
+            AnchorPoint = Vector2.new(0, 0.5),
+            BackgroundColor3 = Color3.fromRGB(18, 18, 24),
+            Position = UDim2.new(0, 0, 0.5, 0),
+            Size = UDim2.new(1, 0, 0, 20),
+            ClipsDescendants = true,
+            AutoButtonColor = false,
             Text = "",
+            ZIndex = 1,
             Parent = Holder,
         })
-        Library:ApplyRimStroke(Bar, Color3.fromRGB(58, 58, 70), Color3.fromRGB(28, 28, 36), 1, 0)
         New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Bar })
-
-        local DisplayLabel
-        if Info.Compact then
-            DisplayLabel = New("TextLabel", {
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                Position = UDim2.fromScale(0.5, 0.5),
-                AutomaticSize = Enum.AutomaticSize.X,
-                Size = UDim2.fromOffset(0, 14),
-                BackgroundColor3 = Color3.fromRGB(16, 16, 20),
-                BackgroundTransparency = 0.15,
-                Text = "",
-                TextColor3 = Color3.fromRGB(242, 242, 248),
-                TextSize = 10,
-                ZIndex = 4,
-                Parent = Bar,
-            })
-            New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = DisplayLabel })
-            New("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6), Parent = DisplayLabel })
-        else
-            DisplayLabel = New("TextLabel", {
-                AnchorPoint = Vector2.new(1, 0),
-                Position = UDim2.fromScale(1, 0),
-                BackgroundTransparency = 1,
-                Size = UDim2.new(0.42, 0, 0, 14),
-                Text = "",
-                TextColor3 = Color3.fromRGB(236, 236, 244),
-                FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
-                TextSize = 11,
-                TextXAlignment = Enum.TextXAlignment.Right,
-                Parent = Holder,
-            })
-        end
+        local BarStroke = Library:ApplyRimStroke(Bar, Color3.fromRGB(64, 64, 80), Color3.fromRGB(30, 30, 40), 1, 0)
+        local barStrokeGrad = BarStroke:FindFirstChildOfClass("UIGradient")
 
         local Fill = New("Frame", {
+            Name = "Fill",
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 0, 0.5, 0),
             BackgroundColor3 = Color3.new(1, 1, 1),
-            Size = UDim2.fromScale(0.5, 1),
+            BorderSizePixel = 0,
+            Size = UDim2.fromScale(0, 1),
+            Visible = false,
             ZIndex = 2,
             Parent = Bar,
         })
-        Library:ApplyAccentSheen(Fill)
         New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Fill })
-
-        local Thumb = New("Frame", {
-            AnchorPoint = Vector2.new(0.5, 0.5),
-            Position = UDim2.fromScale(1, 0.5),
-            Size = UDim2.fromOffset(13, 13),
-            BackgroundColor3 = Color3.fromRGB(248, 248, 252),
-            Visible = not Info.Compact,
-            ZIndex = 3,
+        New("UISizeConstraint", { MinSize = Vector2.new(20, 0), Parent = Fill })
+        local FillGrad = New("UIGradient", {
+            Rotation = 90,
+            Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(98, 98, 120)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(66, 66, 84)),
+            }),
             Parent = Fill,
         })
-        New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Thumb })
-        New("UIStroke", { Color = Color3.fromRGB(14, 14, 18), Thickness = 1.5, Parent = Thumb })
+
+        local DisplayLabel = New("TextLabel", {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.new(1, -18, 1, 0),
+            BackgroundTransparency = 1,
+            Text = "",
+            TextColor3 = Color3.fromRGB(244, 244, 250),
+            FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.SemiBold),
+            TextSize = 11,
+            TextXAlignment = Enum.TextXAlignment.Center,
+            TextYAlignment = Enum.TextYAlignment.Center,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            ZIndex = 4,
+            Parent = Bar,
+        })
+
+        Bar.MouseEnter:Connect(function()
+            if Slider.Disabled then return end
+            BarStroke.Color = Color3.new(1, 1, 1)
+            if barStrokeGrad then
+                barStrokeGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, Color3.fromRGB(118, 118, 140)),
+                    ColorSequenceKeypoint.new(1, Color3.fromRGB(48, 48, 62)),
+                })
+            end
+        end)
+        Bar.MouseLeave:Connect(function()
+            BarStroke.Color = Color3.new(1, 1, 1)
+            if barStrokeGrad then
+                barStrokeGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, Color3.fromRGB(64, 64, 80)),
+                    ColorSequenceKeypoint.new(1, Color3.fromRGB(30, 30, 40)),
+                })
+            end
+        end)
 
         function Slider:UpdateColors()
             if Library.Unloaded then
                 return
             end
 
-            if SliderLabel then
-                SliderLabel.TextTransparency = Slider.Disabled and 0.8 or 0
+            DisplayLabel.TextTransparency = Slider.Disabled and 0.65 or 0
+            if Slider.Disabled then
+                FillGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, Color3.fromRGB(46, 46, 56)),
+                    ColorSequenceKeypoint.new(1, Color3.fromRGB(34, 34, 42)),
+                })
+            else
+                FillGrad.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, Color3.fromRGB(98, 98, 120)),
+                    ColorSequenceKeypoint.new(1, Color3.fromRGB(66, 66, 84)),
+                })
             end
-            DisplayLabel.TextTransparency = Slider.Disabled and 0.8 or 0
-
-            Fill.BackgroundColor3 = Slider.Disabled and Library.Scheme.OutlineColor or Color3.new(1, 1, 1)
         end
 
         function Slider:Display()
@@ -9406,29 +9408,26 @@ do
 
             if CustomDisplayText then
                 DisplayLabel.Text = tostring(CustomDisplayText)
+            elseif Info.Compact or Info.HideMax then
+                DisplayLabel.Text = string.format("%s: %s%s%s", Slider.Text, Slider.Prefix, Slider.Value, Slider.Suffix)
             else
-                if Info.Compact then
-                    DisplayLabel.Text =
-                        string.format("%s: %s%s%s", Slider.Text, Slider.Prefix, Slider.Value, Slider.Suffix)
-                elseif Info.HideMax then
-                    DisplayLabel.Text = string.format("%s%s%s", Slider.Prefix, Slider.Value, Slider.Suffix)
-                else
-                    DisplayLabel.Text = string.format(
-                        "%s%s%s/%s%s%s",
-                        Slider.Prefix,
-                        Slider.Value,
-                        Slider.Suffix,
-                        Slider.Prefix,
-                        Slider.Max,
-                        Slider.Suffix
-                    )
-                end
+                DisplayLabel.Text = string.format(
+                    "%s: %s%s%s / %s%s%s",
+                    Slider.Text,
+                    Slider.Prefix,
+                    Slider.Value,
+                    Slider.Suffix,
+                    Slider.Prefix,
+                    Slider.Max,
+                    Slider.Suffix
+                )
             end
 
-            local X = (Slider.Value - Slider.Min) / (Slider.Max - Slider.Min)
+            local span = Slider.Max - Slider.Min
+            local X = span > 0 and math.clamp((Slider.Value - Slider.Min) / span, 0, 1) or 0
+            Fill.Visible = X > 0
             Fill.Size = UDim2.fromScale(X, 1)
         end
-
         function Slider:OnChanged(Func)
             Slider.Changed = Func
         end
@@ -9488,10 +9487,6 @@ do
 
         function Slider:SetText(Text: string)
             Slider.Text = Text
-            if SliderLabel then
-                SliderLabel.Text = Text
-                return
-            end
             Slider:Display()
         end
 
@@ -9521,7 +9516,7 @@ do
             end
 
             while IsDragInput(Input) do
-                local Location = Mouse.X
+                local Location = Input.UserInputType == Enum.UserInputType.Touch and Input.Position.X or UserInputService:GetMouseLocation().X
                 local Scale = math.clamp((Location - Bar.AbsolutePosition.X) / Bar.AbsoluteSize.X, 0, 1)
 
                 local OldValue = Slider.Value
